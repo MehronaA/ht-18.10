@@ -1,0 +1,116 @@
+﻿@page "/customers/delete/{id:int}"
+@using Domain.DTOs.Customers
+@inject NavigationManager Navigation
+@inject IHttpClientFactory ClientFactory
+@inject IJSRuntime JsRuntime
+
+<h3>Customers</h3>
+
+<div class="d-flex justify-content-end mb-4">
+    <button class="btn btn-primary" @onclick="NavigateToCreate">+ Add New</button>
+</div>
+
+@if (_customers == null)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Full Name</th>
+                <th>Phone</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var customer in _customers)
+            {
+                <tr>
+                    <td>@customer.FullName</td>
+                    <td>@customer.Phone</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary me-2" @onclick="() => NavigateToEdit(customer.Id)">Edit</button>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => ConfirmDelete(customer.Id)">Delete</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div class="alert alert-danger mt-3">@_errorMessage</div>
+    }
+}
+
+@code {
+    private List<CustomerGetDto>? _customers;
+    private string _errorMessage = string.Empty;
+    private HttpClient httpClient = null!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        httpClient = ClientFactory.CreateClient();
+        httpClient.BaseAddress = new Uri("http://localhost:5134/");
+
+        await LoadCustomers();
+    }
+
+    private async Task LoadCustomers()
+    {
+        try
+        {
+            var response = await httpClient.GetAsync("api/customer");
+            if (response.IsSuccessStatusCode)
+            {
+                var result = await response.Content.ReadFromJsonAsync<List<CustomerGetDto>>();
+                _customers = result ?? new List<CustomerGetDto>();
+            }
+            else
+            {
+                _errorMessage = $"Error loading customers: {await response.Content.ReadAsStringAsync()}";
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Exception: {ex.Message}";
+        }
+    }
+
+    private void NavigateToCreate()
+    {
+        Navigation.NavigateTo("/customers/create");
+    }
+
+    private void NavigateToEdit(int id)
+    {
+        Navigation.NavigateTo($"/customers/edit/{id}");
+    }
+
+    private async Task ConfirmDelete(int id)
+    {
+        bool confirmed = await JsRuntime.InvokeAsync<bool>("confirm", $"Are you sure you want to delete customer ID {id}?");
+        if (!confirmed) return;
+
+        try
+        {
+            var response = await httpClient.DeleteAsync($"api/customer/{id}");
+            if (response.IsSuccessStatusCode)
+            {
+                // Обновляем список после удаления
+                await LoadCustomers();
+            }
+            else
+            {
+                var error = await response.Content.ReadAsStringAsync();
+                _errorMessage = $"Error deleting customer: {error}";
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Exception: {ex.Message}";
+        }
+    }
+}

@@ -1,0 +1,75 @@
+﻿@page "/tables/create"
+@using Domain.DTOs
+@using Domain.DTOs.Tables
+@inject NavigationManager Navigation
+@inject IHttpClientFactory ClientFactory
+
+<h3>Create Table</h3>
+
+<div class="card p-4 shadow rounded-3">
+    <div class="mb-3">
+        <label for="number" class="form-label">Table Number</label>
+        <input type="number" id="number" class="form-control" @bind="Table.Number" min="1" max="1000" />
+    </div>
+
+    <div class="mb-3">
+        <label for="seats" class="form-label">Seats</label>
+        <input type="number" id="seats" class="form-control" @bind="Table.Seats" min="1" max="50" />
+    </div>
+
+    <div class="form-check mb-3">
+        <input type="checkbox" id="isReserved" class="form-check-input" @bind="Table.IsReserved" />
+        <label class="form-check-label" for="isReserved">Is Reserved</label>
+    </div>
+
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary" @onclick="CreateTable">Create</button>
+        <button class="btn btn-secondary" @onclick="Cancel">Cancel</button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(ErrorMessage))
+    {
+        <div class="alert alert-danger mt-3">@ErrorMessage</div>
+    }
+</div>
+
+@code {
+    private TableCreateDto Table = new();
+    private string ErrorMessage = string.Empty;
+    private HttpClient _http = null!;
+
+    protected override void OnInitialized()
+    {
+        _http = ClientFactory.CreateClient();
+        _http.BaseAddress = new Uri("http://localhost:5134/");
+    }
+
+    private async Task CreateTable()
+    {
+        ErrorMessage = string.Empty;
+
+        try
+        {
+            var response = await _http.PostAsJsonAsync("api/table", Table);
+
+            if (response.IsSuccessStatusCode)
+            {
+                Navigation.NavigateTo("/tables");
+            }
+            else
+            {
+                var error = await response.Content.ReadAsStringAsync();
+                ErrorMessage = $"Error: {error}";
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Exception: {ex.Message}";
+        }
+    }
+
+    private void Cancel()
+    {
+        Navigation.NavigateTo("/tables");
+    }
+}

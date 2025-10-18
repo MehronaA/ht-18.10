@@ -1,0 +1,128 @@
+﻿@page "/reservations/edit/{Id:int}"
+@using Domain.DTOs.Reservations
+@using Domain.DTOs.Customers
+@using Domain.DTOs.Tables
+@inject NavigationManager Navigation
+@inject IHttpClientFactory ClientFactory
+
+
+<h3>Edit Reservation</h3>
+
+@if (_reservation == null)
+{
+    <p>Loading...</p>
+}
+else
+{
+    <EditForm Model="_reservation" OnValidSubmit="SaveReservation">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <label>Customer</label>
+            <select @bind="_reservation.CustomerId" class="form-select">
+                @foreach (var c in _customers)
+                {
+                    <option value="@c.Id">@c.FullName</option>
+                }
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label>Table</label>
+            <select @bind="_reservation.TableId" class="form-select">
+                @foreach (var t in _tables)
+                {
+                    <option value="@t.Id">Table @t.Id</option>
+                }
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label>Start Time</label>
+            <InputDate @bind-Value="_reservation.ReservationDate" class="form-control" />
+        </div>
+
+        <div class="mb-3">
+            <label>End Time</label>
+            <InputDate @bind-Value="_reservation.ReservationEnd" class="form-control" />
+        </div>
+
+        <div class="mb-3">
+            <label>Hours</label>
+            <InputNumber @bind-Value="_reservation.Hours" class="form-control" />
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save</button>
+        <button type="button" class="btn btn-secondary ms-2" @onclick="Cancel">Cancel</button>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private ReservationUpdateDto _reservation = new();
+    private List<CustomerGetDto> _customers = new();
+    private List<TableGetDto> _tables = new();
+    private HttpClient _http = null!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _http = ClientFactory.CreateClient();
+        _http.BaseAddress = new Uri("http://localhost:5134/");
+
+        try
+        {
+            // Получаем бронь
+            var res = await _http.GetFromJsonAsync<ReservationGetDto>($"api/reservation/{Id}");
+            if (res != null)
+            {
+                _reservation = new ()
+                {
+                    TableId = res.TableId,
+                    CustomerId = res.CustomerId,
+                    ReservationDate = res.ReservationDate,
+                    ReservationEnd = res.ReservationEnd,
+                    Hours = res.Hours
+                };
+            }
+
+            // Загружаем клиентов
+            var customersRes = await _http.GetFromJsonAsync<List<CustomerGetDto>>("api/customer");
+            if (customersRes != null) _customers = customersRes;
+
+            // Загружаем столы
+            var tablesRes = await _http.GetFromJsonAsync<List<TableGetDto>>("api/table");
+            if (tablesRes != null) _tables = tablesRes;
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e);
+        }
+    }
+
+    private async Task SaveReservation()
+    {
+        try
+        {
+            var response = await _http.PutAsJsonAsync($"api/reservation/{Id}", _reservation);
+            if (response.IsSuccessStatusCode)
+            {
+                Navigation.NavigateTo("/reservations");
+            }
+            else
+            {
+                var error = await response.Content.ReadAsStringAsync();
+                Console.WriteLine($"Error: {error}");
+            }
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine(e);
+        }
+    }
+
+    private void Cancel()
+    {
+        Navigation.NavigateTo("/reservations");
+    }
+}

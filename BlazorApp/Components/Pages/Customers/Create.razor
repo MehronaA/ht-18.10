@@ -1,0 +1,75 @@
+﻿@page "/customers/create"
+@using Domain.DTOs.Customers
+@inject NavigationManager Navigation
+@inject IHttpClientFactory ClientFactory
+@inject IJSRuntime JsRuntime
+
+<h3>Create Customer</h3>
+
+<div class="card shadow p-4 rounded-4" style="max-width: 500px;">
+    <EditForm Model="_customer" OnValidSubmit="HandleValidSubmit">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <label class="form-label">Full Name</label>
+            <InputText class="form-control" @bind-Value="_customer.FullName" placeholder="Enter full name" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Phone</label>
+            <InputText class="form-control" @bind-Value="_customer.Phone" placeholder="Enter phone number" />
+        </div>
+
+        <div class="d-flex justify-content-between">
+            <button type="submit" class="btn btn-primary">Create</button>
+            <button type="button" class="btn btn-secondary" @onclick="NavigateBack">Cancel</button>
+        </div>
+    </EditForm>
+
+    @if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div class="alert alert-danger mt-3">@_errorMessage</div>
+    }
+</div>
+
+@code {
+    private CustomerCreateDto _customer = new();
+    private string _errorMessage = string.Empty;
+    private HttpClient httpClient = null!;
+
+    protected override void OnInitialized()
+    {
+        httpClient = ClientFactory.CreateClient();
+        httpClient.BaseAddress = new Uri("http://localhost:5134/");
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        _errorMessage = string.Empty;
+
+        try
+        {
+            var response = await httpClient.PostAsJsonAsync("api/customer", _customer);
+
+            if (response.IsSuccessStatusCode)
+            {
+                Navigation.NavigateTo("/customers");
+            }
+            else
+            {
+                var error = await response.Content.ReadAsStringAsync();
+                _errorMessage = $"Error: {error}";
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Exception: {ex.Message}";
+        }
+    }
+
+    private void NavigateBack()
+    {
+        Navigation.NavigateTo("/customers");
+    }
+}

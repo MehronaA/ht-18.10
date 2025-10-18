@@ -1,0 +1,124 @@
+﻿@page "/reservations/create"
+@using Domain.DTOs.Reservations
+@using Domain.DTOs.Customers
+@using Domain.DTOs.Tables
+@using Infrastructure.APIResult
+@inject NavigationManager Navigation
+@inject IHttpClientFactory ClientFactory
+
+<h3>Create Reservation</h3>
+
+@if (!string.IsNullOrEmpty(_errorMessage))
+{
+    <div class="alert alert-danger">@_errorMessage</div>
+}
+
+<div class="mb-3">
+    <label class="form-label">Customer</label>
+    <select class="form-select" @bind="_reservation.CustomerId">
+        <option value="">Select a customer</option>
+        @foreach (var customer in _customers)
+        {
+            <option value="@customer.Id">@customer.FullName</option>
+        }
+    </select>
+</div>
+
+<div class="mb-3">
+    <label class="form-label">Table</label>
+    <select class="form-select" @bind="_reservation.TableId">
+        <option value="">Select a table</option>
+        @foreach (var table in _tables)
+        {
+            <option value="@table.Id">Table @table.Number (Seats: @table.Seats)</option>
+        }
+    </select>
+</div>
+
+<div class="mb-3">
+    <label class="form-label">Reservation Date & Time</label>
+    <input type="datetime-local" class="form-control" @bind="_reservation.ReservationDate" />
+</div>
+
+<div class="mb-3">
+    <label class="form-label">Hours</label>
+    <input type="number" class="form-control" min="1" @bind="_reservation.Hours" />
+</div>
+
+<button class="btn btn-primary" @onclick="CreateReservation">Create</button>
+<button class="btn btn-secondary ms-2" @onclick="Cancel">Cancel</button>
+
+@code {
+    private List<CustomerGetDto> _customers = new();
+    private List<TableGetDto> _tables = new();
+    private ReservationCreateDto _reservation = new();
+    private string _errorMessage = string.Empty;
+    private HttpClient httpClient = null!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        httpClient = ClientFactory.CreateClient();
+        httpClient.BaseAddress = new Uri("http://localhost:5134/");
+
+        await LoadCustomers();
+        await LoadTables();
+    }
+
+    private async Task LoadCustomers()
+    {
+        var response = await httpClient.GetAsync("api/customer");
+        if (response.IsSuccessStatusCode)
+        {
+            var result = await response.Content.ReadFromJsonAsync<PagedResult<List<CustomerGetDto>>>();
+            _customers = result?.Data ?? new List<CustomerGetDto>();
+        }
+    }
+
+    private async Task LoadTables()
+    {
+        var response = await httpClient.GetAsync("api/table");
+        if (response.IsSuccessStatusCode)
+        {
+            var result = await response.Content.ReadFromJsonAsync<PagedResult<List<TableGetDto>>>();
+            _tables = result?.Data ?? new List<TableGetDto>();
+        }
+    }
+
+    private async Task CreateReservation()
+    {
+        _errorMessage = string.Empty;
+
+        if (_reservation.CustomerId == 0 || _reservation.TableId == 0)
+        {
+            _errorMessage = "Customer and Table must be selected.";
+            return;
+        }
+
+        try
+        {
+            // Calculate ReservationEnd based on Hours
+            _reservation.ReservationEnd = _reservation.ReservationDate.AddHours(_reservation.Hours);
+
+            var response = await httpClient.PostAsJsonAsync("api/reservation", _reservation);
+
+            if (response.IsSuccessStatusCode)
+            {
+                Navigation.NavigateTo("/reservations");
+            }
+            else
+            {
+                var error = await response.Content.ReadAsStringAsync();
+                _errorMessage = $"Error: {error}";
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Exception: {ex.Message}";
+        }
+    }
+
+    private void Cancel()
+    {
+        Navigation.NavigateTo("/reservations");
+    }
+}
